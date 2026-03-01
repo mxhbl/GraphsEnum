@@ -4,6 +4,25 @@ using Graphs, ReverseSearch
 
 export connected_subgraphs, spanning_trees
 
+struct SubgraphIterator{G<:AbstractGraph,RITER<:RSIterator}
+    g::G
+    rsiter::RITER
+end
+function Base.iterate(iter::SubgraphIterator, state::ReverseSearch.RSState)
+    x = iterate(iter.rsiter, state)
+    isnothing(x) && return x
+
+    (vertices, _), state = x
+    return induced_subgraph(iter.g, findall(vertices))[1], state
+end
+function Base.iterate(iter::SubgraphIterator)
+    (vertices, _), state = iterate(iter.rsiter)
+    return induced_subgraph(iter.g, findall(vertices))[1], state
+end
+
+Base.IteratorSize(::SubgraphIterator) = Base.SizeUnknown()
+Base.eltype(::SubgraphIterator{G}) where {G} = G
+
 function connected_subgraphs(g::AbstractGraph; maxsize=nv(g), cache=:all)
     N = nv(g)
 
@@ -12,15 +31,10 @@ function connected_subgraphs(g::AbstractGraph; maxsize=nv(g), cache=:all)
 
     function ls!(V, U)
         n = 0
-        v1 = -1
         # copy U to V and compute the number of vertices
         @inbounds for v in eachindex(U, V)
             n += U[v]
             V[v] = U[v]
-            if U[v]
-                # record an active vertex in case it is the only one
-                v1 = v
-            end
         end
 
         if iszero(n)
@@ -28,7 +42,7 @@ function connected_subgraphs(g::AbstractGraph; maxsize=nv(g), cache=:all)
             return V
         elseif isone(n)
             # 1-vertex graphs map onto empty graph
-            V[v1] = false
+            V[findfirst(V)] = false
             return V
         end
 
@@ -58,30 +72,12 @@ function connected_subgraphs(g::AbstractGraph; maxsize=nv(g), cache=:all)
         end
     end
 
-    V0 = Int[]
-    rsys = RSSystem(ls, adj, V0)
+    V0 = zeros(Bool, N)
+    rsys = RSSystem(ls!, adj!, V0)
     rsiter = RSIterator(rsys; maxdepth=maxsize, transform=identity, cache)
     return SubgraphIterator(g, rsiter)
 end
 
-struct SubgraphIterator{G<:AbstractGraph,RITER<:RSIterator}
-    g::G
-    rsiter::RITER
-end
-function Base.iterate(iter::SubgraphIterator, state::ReverseSearch.RSState)
-    x = iterate(iter.rsiter, state)
-    isnothing(x) && return x
-
-    (vertices, _), state = x
-    return induced_subgraph(iter.g, findall(vertices))[1], state
-end
-function Base.iterate(iter::SubgraphIterator)
-    (vertices, _), state = iterate(iter.rsiter)
-    return induced_subgraph(iter.g, findall(vertices))[1], state
-end
-
-Base.IteratorSize(::SubgraphIterator) = Base.SizeUnknown()
-Base.eltype(::SubgraphIterator{G}) where {G} = G
 
 function vertices_connected(g::AbstractGraph, vertices::AbstractVector{<:Integer};
     allowed::AbstractVector{<:Bool},
