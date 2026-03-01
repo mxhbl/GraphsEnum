@@ -1,0 +1,11 @@
+name = "GraphsEnum"
+uuid = "1d7ca70c-10a9-413e-b2bb-9b7de97b9937"
+version = "0.1.0"
+authors = ["Maximilian HUEBL <maximilian.huebl@ist.ac.at>"]
+
+[deps]
+Graphs = "86223c79-3864-5bf0-83f7-82e725a168b6"
+ReverseSearch = "4c89c464-f98c-4bab-a6f2-360512b03a4e"
+
+[compat]
+Graphs = "1.13"
