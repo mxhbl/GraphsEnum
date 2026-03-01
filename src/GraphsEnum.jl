@@ -4,24 +4,24 @@ using Graphs, ReverseSearch
 
 export connected_subgraphs, spanning_trees
 
-struct SubgraphIterator{G<:AbstractGraph,RITER<:RSIterator}
+struct SubgraphIter{G<:AbstractGraph,RITER<:RSIterator}
     g::G
     rsiter::RITER
 end
-function Base.iterate(iter::SubgraphIterator, state::ReverseSearch.RSState)
+function Base.iterate(iter::SubgraphIter, state::ReverseSearch.RSState)
     x = iterate(iter.rsiter, state)
     isnothing(x) && return x
 
     (vertices, _), state = x
     return induced_subgraph(iter.g, findall(vertices))[1], state
 end
-function Base.iterate(iter::SubgraphIterator)
+function Base.iterate(iter::SubgraphIter)
     (vertices, _), state = iterate(iter.rsiter)
     return induced_subgraph(iter.g, findall(vertices))[1], state
 end
 
-Base.IteratorSize(::SubgraphIterator) = Base.SizeUnknown()
-Base.eltype(::SubgraphIterator{G}) where {G} = G
+Base.IteratorSize(::SubgraphIter) = Base.SizeUnknown()
+Base.eltype(::SubgraphIter{G}) where {G} = G
 
 function connected_subgraphs(g::AbstractGraph; maxsize=nv(g), cache=:all)
     N = nv(g)
@@ -46,11 +46,13 @@ function connected_subgraphs(g::AbstractGraph; maxsize=nv(g), cache=:all)
             return V
         end
 
+        # Remove the first vertex whose removal does not 
+        # lead to disconnect (such a vertex must always exist)
         for v in eachindex(U, V)
             U[v] || continue
 
             V[v] = false
-            if vertices_connected(g, neighbors(g, v); allowed=V, explored, queue)
+            if are_connected(g, neighbors(g, v); allowed=V, explored, queue)
                 return V
             else
                 V[v] = true
@@ -60,12 +62,13 @@ function connected_subgraphs(g::AbstractGraph; maxsize=nv(g), cache=:all)
         throw(ErrorException("No connected subgraph was identified. This should never happen."))
     end
     function adj!(V, U, v, aux)
+        # Add vertex v, if v is connected
         v > N && return nothing
         U[v] && return missing
 
         copyto!(V, U)
         V[v] = true
-        if vertices_connected(g, V; allowed=V, explored, queue)
+        if are_connected(g, V; allowed=V, explored, queue)
             return V
         else
             return missing
@@ -75,28 +78,27 @@ function connected_subgraphs(g::AbstractGraph; maxsize=nv(g), cache=:all)
     V0 = zeros(Bool, N)
     rsys = RSSystem(ls!, adj!, V0)
     rsiter = RSIterator(rsys; maxdepth=maxsize, transform=identity, cache)
-    return SubgraphIterator(g, rsiter)
+    return SubgraphIter(g, rsiter)
 end
 
-
-function vertices_connected(g::AbstractGraph, vertices::AbstractVector{<:Integer};
+function are_connected(g::AbstractGraph, vertices::AbstractVector{<:Integer};
     allowed::AbstractVector{<:Bool},
     explored::AbstractVector{<:Bool}, 
     queue::AbstractVector{<:Integer})
 
-    (isone(length(vertices)) || isone(sum(allowed))) && return true
+    onlyone(vertices) || onlyone(allowed) && return true
 
     explored .= false
     queue .= false
 
-    # target vertices that are not allowed are counted as reachable
-    for v in vertices
+    # target vertices which are not allowed are counted as reachable
+    for v in vertex_iter(vertices)
         if !allowed[v]
             explored[v] = true
         end
     end
 
-    v0 = vertices[1]
+    v0 = firstvertex(vertices)
     explored[v0] = true
     queue[1] = v0
     q_start = 1
@@ -107,53 +109,22 @@ function vertices_connected(g::AbstractGraph, vertices::AbstractVector{<:Integer
 
         vneighs = is_directed(g) ? Iterators.flatten((outneighbors(g, v), inneighbors(g, v))) : neighbors(g, v)
         for neigh in vneighs
-            (!allowed[neigh] || explored[neigh]) && continue
+            (explored[neigh] || !allowed[neigh]) && continue
             explored[neigh] = true
             queue[q_end] = neigh
             q_end += 1
         end
-        all(@view explored[vertices]) && return true
+        all(explored[v] for v in vertex_iter(vertices)) && return true
     end
     return false
 end
 
-function vertices_connected(g::AbstractGraph, vertices::AbstractVector{<:Bool};
-    allowed::AbstractVector{<:Bool},
-    explored::AbstractVector{<:Bool}, 
-    queue::AbstractVector{<:Integer})
-
-    (isone(sum(vertices)) || isone(sum(allowed))) && return true
-
-    explored .= false
-    queue .= false
-
-    # target vertices that are not allowed are counted as reachable
-    for v in 1:nv(g)
-        vertices[v] || continue
-        if !allowed[v]
-            explored[v] = true
-        end
-    end
-
-    v0 = findfirst(vertices)
-    explored[v0] = true
-    queue[1] = v0
-    q_start = 1
-    q_end = 2
-    while q_end > q_start
-        v = queue[q_start]
-        q_start += 1
-
-        vneighs = is_directed(g) ? Iterators.flatten((outneighbors(g, v), inneighbors(g, v))) : neighbors(g, v)
-        for neigh in vneighs
-            (!allowed[neigh] || explored[neigh]) && continue
-            explored[neigh] = true
-            queue[q_end] = neigh
-            q_end += 1
-        end
-        all(explored[v] for v in eachindex(explored) if vertices[v]) && return true
-    end
-    return false
-end
+# Define methods for vertices as bitvector, or list of integers
+onlyone(vertices::AbstractVector{<:Bool}) = isone(sum(vertices)) 
+onlyone(vertices::AbstractVector{<:Integer}) = isone(length(vertices))
+vertex_iter(vertices::AbstractVector{<:Bool}) = (v for v in eachindex(vertices) if vertices[v])
+vertex_iter(vertices::AbstractVector{<:Integer}) = (v for v in vertices)
+firstvertex(vertices::AbstractVector{<:Bool}) = findfirst(vertices)
+firstvertex(vertices::AbstractVector{<:Integer}) = vertices[1]
 
 end # module GraphsEnum
