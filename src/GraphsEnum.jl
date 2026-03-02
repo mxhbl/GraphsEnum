@@ -27,7 +27,7 @@ function connected_subgraphs(g::AbstractGraph; maxsize=nv(g), cache=:all)
     N = nv(g)
 
     explored = zeros(Bool, N)
-    queue = zeros(Int, N)
+    queue = zeros(eltype(g), N)
 
     function ls!(V, U)
         n = 0
@@ -59,7 +59,7 @@ function connected_subgraphs(g::AbstractGraph; maxsize=nv(g), cache=:all)
                 continue
             end
         end
-        throw(ErrorException("No connected subgraph was identified. This should never happen."))
+        throw(ErrorException("No connected subgraph was identified. This should never happen, you ran into a bug."))
     end
     function adj!(V, U, v, aux)
         # Add vertex v, if v is connected
@@ -81,10 +81,25 @@ function connected_subgraphs(g::AbstractGraph; maxsize=nv(g), cache=:all)
     return SubgraphIter(g, rsiter)
 end
 
-function are_connected(g::AbstractGraph, vertices::AbstractVector{<:Integer};
+"""
+    are_connected(g::AbstractGraph, vertices::AbstractVector{<:Integer};
     allowed::AbstractVector{<:Bool},
     explored::AbstractVector{<:Bool}, 
     queue::AbstractVector{<:Integer})
+
+Determine whether all `vertices` can be reached from one another in the graph `g`, disregarding directedness of edges.
+`vertices` may be specified either as a list of indices, or as a bitvector.
+This function should be considered internal.
+
+- `allowed` is bitvector of length `nv(g)`, indicating which vertices may be visited during the search. Any target
+vertex `v` ∈ `vertices`, for which `allowed[v] == false` is ignored (i.e. it is counted as being connected to the others).
+- `explored` is a buffer array of length `nv(g)`. It does not need to be initialized and its value will be overwritten.
+- `queue` is a buffer array of length `nv(g)`. It does not need to be initialized and its value will be overwritten.
+"""
+function are_connected(g::G, vertices;
+    allowed::AbstractVector{<:Bool},
+    explored::AbstractVector{<:Bool}, 
+    queue::AbstractVector{eltype(G)}) where {G<:AbstractGraph}
 
     onlyone(vertices) || onlyone(allowed) && return true
 
