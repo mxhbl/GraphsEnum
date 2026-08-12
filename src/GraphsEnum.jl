@@ -16,21 +16,6 @@ function SubgraphIter{T}(g::G, transform::F, rsiter::RITER) where {T,G<:Abstract
     return SubgraphIter{T,G,F,RITER}(g, transform, rsiter)
 end
 
-# Build the subgraph of `g` spanning every vertex, containing the edges at the (sorted) indices `eidx`.
-# Edge orientation is preserved, so for a directed `g` the result is a directed graph.
-function as_tree(g::G, eidx) where {G<:AbstractGraph}
-    h = G(nv(g))
-    k = 1
-    for (i, e) in enumerate(edges(g))
-        k > length(eidx) && break
-        if i == eidx[k]
-            add_edge!(h, src(e), dst(e))
-            k += 1
-        end
-    end
-    return h
-end
-
 function Base.iterate(iter::SubgraphIter, state=nothing)
     x = isnothing(state) ? iterate(iter.rsiter) : iterate(iter.rsiter, state)
     isnothing(x) && return nothing
