@@ -23,6 +23,25 @@ end
 
 Subgraphs are yielded as `(h, vmap)` pairs, following the convention of `Graphs.induced_subgraph`. The iterators are lazy and unbounded, so combine them with `Iterators.take`, `Iterators.filter`, or an early `break`. See the docstring of `connected_subgraphs` for details.
 
+## Performance
+
+Throughput in subgraphs per second, on an Apple M3 Pro with Julia 1.12, single-threaded. Enumerations that do not terminate in reasonable time were measured over their first 200000 subgraphs. The rest were measured over the full enumeration. 
+
+| graph | n/m | subgraphs | `connected_vertex_sets` | `connected_subgraphs` |
+| --- | --- | --- | --- | --- |
+| `path_graph(20)` | 20/19 | 211 | 3.2M/s | 1.2M/s |
+| `smallgraph(:petersen)` | 10/15 | 569 | 3.0M/s | 1.2M/s |
+| `complete_graph(12)` | 12/66 | 4096 | 1.5M/s | 517k/s |
+| `grid([4,4])` | 16/24 | 11507 | 2.3M/s | 717k/s |
+| `grid([6,6])` | 36/60 | >2×10⁵ | 987k/s | 419k/s |
+| `grid([10,10])` | 100/180 | >2×10⁵ | 509k/s | 278k/s |
+| `erdos_renyi(30, 0.2)` | 30/92 | >2×10⁵ | 315k/s | 215k/s |
+| `erdos_renyi(50, 0.2)` | 50/236 | >2×10⁵ | 168k/s | 130k/s |
+| `complete_graph(50)` | 50/1225 | >2×10⁵ | 177k/s | 105k/s |
+| `erdos_renyi(100, 0.5)` | 100/2449 | >2×10⁵ | 39k/s | 33k/s |
+
+The cost per subgraph is governed by the size and density of the host graph. Building an induced subgraph for each result roughly halves the rate on sparse graphs.
+
 ## References
 
   - Avis, D. & Fukuda, K. Reverse search for enumeration.
