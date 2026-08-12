@@ -9,3 +9,5 @@ ReverseSearch = "4c89c464-f98c-4bab-a6f2-360512b03a4e"
 
 [compat]
 Graphs = "1.13"
+ReverseSearch = "0.3"
+julia = "1.10"
