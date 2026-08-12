@@ -23,9 +23,8 @@ end
 Base.IteratorSize(::SubgraphIter) = Base.SizeUnknown()
 Base.eltype(::SubgraphIter{G}) where {G} = G
 
-function connected_subgraphs(g::AbstractGraph; maxsize=nv(g), cache=:all)
+function connected_subgraphs(g::AbstractGraph; maxsize=nv(g))
     N = nv(g)
-
     explored = zeros(Bool, N)
     queue = zeros(eltype(g), N)
 
@@ -38,7 +37,7 @@ function connected_subgraphs(g::AbstractGraph; maxsize=nv(g), cache=:all)
         end
 
         if iszero(n)
-            # empty graphs maps onto itself
+            # empty graph maps onto itself
             return V
         elseif isone(n)
             # 1-vertex graphs map onto empty graph
@@ -63,7 +62,7 @@ function connected_subgraphs(g::AbstractGraph; maxsize=nv(g), cache=:all)
     end
     function adj!(V, U, v, aux)
         # Add vertex v, if v is connected
-        v > N && return nothing
+        v in eachindex(U, V) || return nothing
         U[v] && return missing
 
         copyto!(V, U)
@@ -77,15 +76,34 @@ function connected_subgraphs(g::AbstractGraph; maxsize=nv(g), cache=:all)
 
     V0 = zeros(Bool, N)
     rsys = RSSystem(ls!, adj!, V0)
+    rsiter = RSIterator(rsys; maxdepth=maxsize, copy_output=false, cache=CacheNothing())
+    return SubgraphIter(g, rsiter)
+end
+
+function spanning_trees(g::AbstractGraph; cache=:all)
+    N = nv(g)
+
+    explored = zeros(Bool, N)
+    queue = zeros(eltype(g), N)
+
+    function ls!(V, U)
+    
+    end
+    function adj!(V, U, v, aux)
+       
+    end
+
+    V0 = zeros(Bool, N)
+    rsys = RSSystem(ls!, adj!, V0)
     rsiter = RSIterator(rsys; maxdepth=maxsize, transform=identity, cache)
     return SubgraphIter(g, rsiter)
 end
 
 """
-    are_connected(g::AbstractGraph, vertices::AbstractVector{<:Integer};
+    are_connected(g::AbstractGraph, vertices;
     allowed::AbstractVector{<:Bool},
     explored::AbstractVector{<:Bool}, 
-    queue::AbstractVector{<:Integer})
+    queue::AbstractVector{<:eltype(g)})
 
 Determine whether all `vertices` can be reached from one another in the graph `g`, disregarding directedness of edges.
 `vertices` may be specified either as a list of indices, or as a bitvector.
@@ -96,11 +114,7 @@ vertex `v` ∈ `vertices`, for which `allowed[v] == false` is ignored (i.e. it i
 - `explored` is a buffer array of length `nv(g)`. It does not need to be initialized and its value will be overwritten.
 - `queue` is a buffer array of length `nv(g)`. It does not need to be initialized and its value will be overwritten.
 """
-function are_connected(g::G, vertices;
-    allowed::AbstractVector{<:Bool},
-    explored::AbstractVector{<:Bool}, 
-    queue::AbstractVector{eltype(G)}) where {G<:AbstractGraph}
-
+function are_connected(g::G, vertices; allowed::AbstractVector{<:Bool}, explored::AbstractVector{<:Bool}, queue::AbstractVector{<:eltype(G)}) where {G<:AbstractGraph}
     onlyone(vertices) || onlyone(allowed) && return true
 
     explored .= false
@@ -122,7 +136,7 @@ function are_connected(g::G, vertices;
         v = queue[q_start]
         q_start += 1
 
-        vneighs = is_directed(g) ? Iterators.flatten((outneighbors(g, v), inneighbors(g, v))) : neighbors(g, v)
+        vneighs = is_directed(G) ? Iterators.flatten((outneighbors(g, v), inneighbors(g, v))) : neighbors(g, v)
         for neigh in vneighs
             (explored[neigh] || !allowed[neigh]) && continue
             explored[neigh] = true
@@ -135,11 +149,11 @@ function are_connected(g::G, vertices;
 end
 
 # Define methods for vertices as bitvector, or list of integers
-onlyone(vertices::AbstractVector{<:Bool}) = isone(sum(vertices)) 
-onlyone(vertices::AbstractVector{<:Integer}) = isone(length(vertices))
-vertex_iter(vertices::AbstractVector{<:Bool}) = (v for v in eachindex(vertices) if vertices[v])
-vertex_iter(vertices::AbstractVector{<:Integer}) = (v for v in vertices)
-firstvertex(vertices::AbstractVector{<:Bool}) = findfirst(vertices)
-firstvertex(vertices::AbstractVector{<:Integer}) = vertices[1]
+@inline onlyone(vertices::AbstractVector{<:Bool}) = isone(sum(vertices)) 
+@inline onlyone(vertices::AbstractVector{<:Integer}) = isone(length(vertices))
+@inline vertex_iter(vertices::AbstractVector{<:Bool}) = Iterators.filter(v->vertices[v], eachindex(vertices))
+@inline vertex_iter(vertices::AbstractVector{<:Integer}) = vertices
+@inline firstvertex(vertices::AbstractVector{<:Bool}) = findfirst(vertices)
+@inline firstvertex(vertices::AbstractVector{<:Integer}) = vertices[1]
 
 end # module GraphsEnum
