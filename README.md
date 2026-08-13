@@ -5,9 +5,7 @@
 
 Enumeration of subgraph families, built on [ReverseSearch.jl](https://github.com/mxhbl/ReverseSearch.jl).
 
-The enumerations make use of the [reverse search](https://en.wikipedia.org/wiki/Reverse-search_algorithm) algorithm, which arranges the subgraphs into a tree by defining a parent function that maps each subgraph to a unique predecessor. Enumeration is then a depth-first traversal of that tree, holding only the current branch, so each subgraph is reached along exactly one path and is produced exactly once by construction.
-
-This gives memory use independent of how many subgraphs are produced, a bound on the delay between successive results that does not degrade as the enumeration goes on, and the freedom to stop at any point having paid only for what you consumed.
+The enumerations make use of the [reverse search](https://en.wikipedia.org/wiki/Reverse-search_algorithm) algorithm, which arranges the subgraphs into a tree by defining a parent function that maps each subgraph to a unique predecessor. Enumeration is then a depth-first traversal of that tree, holding only the current branch, so each subgraph is reached along exactly one path and is produced exactly once by construction. This gives memory use independent of how many subgraphs are produced, a bound on the time between successive results that does not degrade as the enumeration goes on, and the ability to break out of the enumeration at any point.
 
 ## Usage
 
@@ -40,7 +38,7 @@ Throughput in subgraphs per second, on an Apple M3 Pro with Julia 1.12, single-t
 | `complete_graph(50)` | 50/1225 | >2×10⁵ | 177k/s | 105k/s |
 | `erdos_renyi(100, 0.5)` | 100/2449 | >2×10⁵ | 39k/s | 33k/s |
 
-The cost per subgraph is governed by the size and density of the host graph. Building an induced subgraph for each result roughly halves the rate on sparse graphs.
+The cost per subgraph is governed by the size and density of the original graph. Allocating an induced subgraph for each result roughly doubles the time on `SimpleGraphs`.
 
 ## References
 
